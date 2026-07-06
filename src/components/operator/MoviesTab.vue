@@ -100,6 +100,21 @@
               type="text"
               placeholder="https://example.com/poster.jpg"
             />
+            <div class="form-group full-width">
+              <label>Schedule Color</label>
+              <div class="color-input-group">
+                <input type="color" v-model="form.color" class="color-swatch" />
+                <input
+                  type="text"
+                  v-model="form.color"
+                  class="hex-input"
+                  placeholder="#888888"
+                />
+              </div>
+              <p class="color-hint">
+                This color identifies the film on the booking schedule chart.
+              </p>
+            </div>
             <div class="form-group full-width checkbox-group">
               <label class="checkbox-label">
                 <input v-model="form.coming_soon_toggle" type="checkbox" />
@@ -118,7 +133,7 @@
 </template>
 
 <script>
-import { fetchMovies, createMovie, updateMovie, deleteMovie } from "@/api.js";
+import { fetchMovies, createMovie, updateMovie, deleteMovie } from "@/api.js"
 
 export default {
   name: "MoviesTab",
@@ -137,28 +152,29 @@ export default {
         price: "",
         poster_url: "",
         coming_soon_toggle: true,
+        color: "#888888",
       },
-    };
+    }
   },
 
   async mounted() {
-    await this.loadMovies();
+    await this.loadMovies()
   },
 
   methods: {
     async loadMovies() {
-      this.loading = true;
+      this.loading = true
       try {
-        this.movies = await fetchMovies();
+        this.movies = await fetchMovies()
       } catch (error) {
-        this.$emit("message", { text: error.message, type: "error" });
+        this.$emit("message", { text: error.message, type: "error" })
       } finally {
-        this.loading = false;
+        this.loading = false
       }
     },
 
     openModal(movie = null) {
-      this.modal.editingId = movie?.id || null;
+      this.modal.editingId = movie?.id || null
       this.form = {
         title: movie?.title || "",
         genre: movie?.genre || "",
@@ -167,12 +183,13 @@ export default {
         price: movie?.price || "",
         poster_url: movie?.poster_url || "",
         coming_soon_toggle: movie?.coming_soon_toggle || false,
-      };
-      this.modal.open = true;
+        color: movie?.color || "#888888",
+      }
+      this.modal.open = true
     },
 
     closeModal() {
-      this.modal.open = false;
+      this.modal.open = false
     },
 
     async saveMovie() {
@@ -180,36 +197,36 @@ export default {
         this.$emit("message", {
           text: "Title and price are required.",
           type: "error",
-        });
-        return;
+        })
+        return
       }
       try {
         if (this.modal.editingId) {
-          await updateMovie(this.modal.editingId, this.form);
-          this.$emit("message", { text: "Movie updated.", type: "success" });
+          await updateMovie(this.modal.editingId, this.form)
+          this.$emit("message", { text: "Movie updated.", type: "success" })
         } else {
-          await createMovie(this.form);
-          this.$emit("message", { text: "Movie added.", type: "success" });
+          await createMovie(this.form)
+          this.$emit("message", { text: "Movie added.", type: "success" })
         }
-        this.closeModal();
-        await this.loadMovies();
+        this.closeModal()
+        await this.loadMovies()
       } catch (error) {
-        this.$emit("message", { text: error.message, type: "error" });
+        this.$emit("message", { text: error.message, type: "error" })
       }
     },
 
     async removeMovie(id) {
-      if (!confirm("Delete this movie?")) return;
+      if (!confirm("Delete this movie?")) return
       try {
-        await deleteMovie(id);
-        this.$emit("message", { text: "Movie deleted.", type: "success" });
-        await this.loadMovies();
+        await deleteMovie(id)
+        this.$emit("message", { text: "Movie deleted.", type: "success" })
+        await this.loadMovies()
       } catch (error) {
-        this.$emit("message", { text: error.message, type: "error" });
+        this.$emit("message", { text: error.message, type: "error" })
       }
     },
   },
-};
+}
 </script>
 
 <style scoped>
@@ -383,6 +400,39 @@ export default {
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;
   margin-right: 4px;
+}
+
+.color-input-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.hex-input {
+  width: 100px;
+  padding: 0.5rem;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.85rem;
+  font-family: monospace;
+}
+
+.color-hint {
+  font-size: 0.75rem;
+  color: #666;
+  margin-top: 0.35rem;
 }
 
 .poster-thumb {
