@@ -95,7 +95,10 @@ export default {
     },
 
     formatDate(date) {
-      return date.toISOString().split("T")[0]
+      const pad = (n) => n.toString().padStart(2, "0")
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+        date.getDate(),
+      )}`
     },
 
     formatDateRange(start, end) {
