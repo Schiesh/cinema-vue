@@ -27,7 +27,7 @@
     </nav>
 
     <!-- CONTENT -->
-    <div class="content">
+    <div class="content" :class="{ 'content-full': activeTab === 'booking' }">
       <!-- MESSAGE -->
       <div v-if="message.text" :class="`message ${message.type}`">
         {{ message.text }}
@@ -38,6 +38,7 @@
       <MoviesTab v-if="activeTab === 'movies'" @message="showMessage" />
       <ScreensTab v-if="activeTab === 'screens'" @message="showMessage" />
       <ShowingsTab v-if="activeTab === 'showings'" @message="showMessage" />
+      <BookingTab v-if="activeTab === 'booking'" @message="showMessage" />
       <ThemeTab
         v-if="activeTab === 'theme'"
         @message="showMessage"
@@ -55,14 +56,15 @@
 </template>
 
 <script>
-import DashboardTab from "@/components/operator/DashboardTab.vue";
-import MoviesTab from "@/components/operator/MoviesTab.vue";
-import ScreensTab from "@/components/operator/ScreensTab.vue";
-import ShowingsTab from "@/components/operator/ShowingsTab.vue";
-import EnvironmentBadge from "@/components/EnvironmentBadge.vue";
-import ThemeTab from "@/components/operator/ThemeTab.vue";
-import UsersTab from "@/components/operator/UsersTab.vue";
-import SiteSettingsTab from "@/components/operator/SiteSettingsTab.vue";
+import DashboardTab from "@/components/operator/DashboardTab.vue"
+import MoviesTab from "@/components/operator/MoviesTab.vue"
+import ScreensTab from "@/components/operator/ScreensTab.vue"
+import ShowingsTab from "@/components/operator/ShowingsTab.vue"
+import EnvironmentBadge from "@/components/EnvironmentBadge.vue"
+import ThemeTab from "@/components/operator/ThemeTab.vue"
+import UsersTab from "@/components/operator/UsersTab.vue"
+import SiteSettingsTab from "@/components/operator/SiteSettingsTab.vue"
+import BookingTab from "@/components/operator/BookingTab.vue"
 
 export default {
   name: "OperatorView",
@@ -71,6 +73,7 @@ export default {
     MoviesTab,
     ScreensTab,
     ShowingsTab,
+    BookingTab,
     ThemeTab,
     SiteSettingsTab,
     UsersTab,
@@ -86,11 +89,12 @@ export default {
         { id: "movies", label: "Movies" },
         { id: "screens", label: "Screens" },
         { id: "showings", label: "Showings" },
+        { id: "booking", label: "Booking" },
         { id: "theme", label: "Theme" },
         { id: "users", label: "Users" },
         { id: "settings", label: "Site Settings" },
       ],
-    };
+    }
   },
 
   computed: {
@@ -100,34 +104,34 @@ export default {
         year: "numeric",
         month: "long",
         day: "numeric",
-      });
+      })
     },
 
     username() {
-      return localStorage.getItem("auth_username") || "Operator";
+      return localStorage.getItem("auth_username") || "Operator"
     },
   },
 
   methods: {
     logout() {
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_role");
-      localStorage.removeItem("auth_username");
-      this.$router.push("/login");
+      localStorage.removeItem("auth_token")
+      localStorage.removeItem("auth_role")
+      localStorage.removeItem("auth_username")
+      this.$router.push("/login")
     },
 
     showMessage({ text, type }) {
-      this.message = { text, type };
+      this.message = { text, type }
       setTimeout(() => {
-        this.message = { text: "", type: "" };
-      }, 4000);
+        this.message = { text: "", type: "" }
+      }, 4000)
     },
 
     onThemeUpdated(theme) {
-      this.$root.applyTheme(theme);
+      this.$root.applyTheme(theme)
     },
   },
-};
+}
 </script>
 
 <style scoped>
@@ -179,6 +183,11 @@ export default {
   max-width: 1200px;
   margin: 0 auto;
   padding: 2rem;
+}
+
+.content-full {
+  max-width: none;
+  padding: 1rem 1.5rem;
 }
 
 .message {
