@@ -312,7 +312,7 @@ export async function publishDay(playWeekId, day) {
   return res.json()
 }
 
-export async function publishBatch(screeningsIds) {
+export async function publishBatch(screeningIds) {
   const res = await fetch(`${API}/play_weeks/publish_batch`, {
     method: "PATCH",
     headers: authHeaders(),
