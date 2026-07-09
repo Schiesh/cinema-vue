@@ -95,7 +95,7 @@
 
                 <!-- Film blocks -->
                 <div
-                  v-for="showing in showingsFor(day.dateStr, screen.id)"
+                  v-for="showing in stackedShowingsFor(day.dateStr, screen.id)"
                   :key="showing.id"
                   class="film-block"
                   :class="{
@@ -306,15 +306,22 @@ export default {
     blockStyle(showing) {
       const left = this.minutesSince4am(showing.showtime) * PX_PER_MIN
       const width = Math.max(showing.movie_duration * PX_PER_MIN, 90)
+      const stack = showing._stackLevel || 0
       return {
         left: left + "px",
         width: width + "px",
+        top: 7 - stack * 6 + "px",
+        zIndex: 2 + stack,
         background:
           showing.status === "planned"
             ? showing.movie_color + "99"
             : showing.movie_color,
         borderColor:
-          showing.status === "planned" ? showing.movie_color : "transparent",
+          stack > 0
+            ? "#ffb020"
+            : showing.status === "planned"
+            ? showing.movie_color
+            : "transparent",
       }
     },
 
@@ -495,6 +502,32 @@ export default {
       } catch (e) {
         this.$emit("message", { text: e.message, type: "error" })
       }
+    },
+
+    stackedShowingsFor(dateStr, screenId) {
+      const showings = this.showingsFor(dateStr, screenId)
+        .slice()
+        .sort(
+          (a, b) =>
+            this.minutesSince4am(a.showtime) - this.minutesSince4am(b.showtime),
+        )
+
+      showings.forEach((showing, i) => {
+        const start = this.minutesSince4am(showing.showtime)
+        const end = start + showing.movie_duration
+        let level = 0
+
+        for (let j = 0; j < i; j++) {
+          const otherStart = this.minutesSince4am(showings[j].showtime)
+          const otherEnd = otherStart + showings[j].movie_duration
+          if (start < otherEnd && otherStart < end) {
+            level = Math.max(level, (showings[j]._stackLevel ?? 0) + 1)
+          }
+        }
+        showing._stackLevel = level
+      })
+
+      return showings
     },
 
     // --- Helpers ---
