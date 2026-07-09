@@ -36,10 +36,18 @@
         </button>
         <button
           class="btn-publish-selected"
-          :disabled="selectedIds.size === 0"
+          :disabled="selectedPlanned.length === 0"
           @click="onPublishSelected"
         >
-          Publish selected ({{ selectedIds.size }})
+          Publish selected ({{ selectedPlanned.length }})
+        </button>
+
+        <button
+          class="btn-unpublish-selected"
+          :disabled="selectedPublished.length === 0"
+          @click="onUnpublishSelected"
+        >
+          Unpublish selected ({{ selectedPublished.length }})
         </button>
       </div>
 
@@ -104,6 +112,7 @@
                   }"
                   :style="blockStyle(showing)"
                   @click.stop="onBlockClick(showing)"
+                  @dblclick.stop="onBlockDblClick(showing)"
                 >
                   <div
                     class="block-poster"
@@ -169,6 +178,7 @@ import {
   deleteScreening,
   publishDay,
   publishBatch,
+  unpublishBatch,
 } from "@/api.js"
 
 const PX_PER_MIN = 2
@@ -256,6 +266,16 @@ export default {
         ticks.push({ mins: h * 60, label })
       }
       return ticks
+    },
+
+    selectedShowings() {
+      return this.screenings.filter((s) => this.selectedIds.has(s.id))
+    },
+    selectedPlanned() {
+      return this.selectedShowings.filter((s) => s.status === "planned")
+    },
+    selectedPublished() {
+      return this.selectedShowings.filter((s) => s.status === "published")
     },
   },
 
@@ -377,20 +397,20 @@ export default {
     },
 
     onBlockClick(showing) {
-      // Planned blocks toggle selection; any block can be edited via second click pattern:
-      // single click selects/deselects planned, click on published opens edit
-      if (showing.status === "planned") {
-        if (this.selectedIds.has(showing.id)) {
-          this.selectedIds.delete(showing.id)
-        } else {
-          this.selectedIds.add(showing.id)
-        }
-        // Force reactivity on the Set
-        this.selectedIds = new Set(this.selectedIds)
+      if (this.selectedIds.has(showing.id)) {
+        this.selectedIds.delete(showing.id)
       } else {
-        this.editingShowing = showing
-        this.formOpen = true
+        this.selectedIds.add(showing.id)
       }
+      this.selectedIds = new Set(this.selectedIds)
+    },
+
+    onBlockDblClick(showing) {
+      // Remove from selection if the first click added it
+      this.selectedIds.delete(showing.id)
+      this.selectedIds = new Set(this.selectedIds)
+      this.editingShowing = showing
+      this.formOpen = true
     },
 
     onKeyDown(e) {
@@ -406,14 +426,17 @@ export default {
     },
 
     async deleteSelected() {
-      const count = this.selectedIds.size
+      const targets = this.selectedPlanned
+      if (targets.length === 0) return
 
       try {
-        for (const id of this.selectedIds) {
-          await deleteScreening(id)
+        for (const s of targets) {
+          await deleteScreening(s.id)
         }
         this.$emit("message", {
-          text: `${count} showing${count !== 1 ? "s" : ""} deleted.`,
+          text: `${targets.length} planned showing${
+            targets.length !== 1 ? "s" : ""
+          } deleted.`,
           type: "success",
         })
         this.selectedIds = new Set()
@@ -434,6 +457,32 @@ export default {
     closeForm() {
       this.formOpen = false
       this.editingShowing = null
+    },
+
+    async onPublishSelected() {
+      const ids = this.selectedPlanned.map((s) => s.id)
+      if (ids.length === 0) return
+      try {
+        const result = await publishBatch(ids)
+        this.$emit("message", { text: result.message, type: "success" })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
+      }
+    },
+
+    async onUnpublishSelected() {
+      const ids = this.selectedPublished.map((s) => s.id)
+      if (ids.length === 0) return
+      try {
+        const result = await unpublishBatch(ids)
+        this.$emit("message", { text: result.message, type: "success" })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
+      }
     },
 
     async onFormSave(form) {
@@ -878,5 +927,23 @@ export default {
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.85);
+}
+
+.btn-unpublish-selected {
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  background: transparent;
+  border: 1px solid #ffb020;
+  color: #ffb020;
+}
+.btn-unpublish-selected:hover:not(:disabled) {
+  background: rgba(255, 176, 32, 0.15);
+}
+.btn-unpublish-selected:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 </style>

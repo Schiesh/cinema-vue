@@ -322,6 +322,16 @@ export async function publishBatch(screeningsIds) {
   return res.json()
 }
 
+export async function unpublishBatch(screeningIds) {
+  const res = await fetch(`${API}/play_weeks/unpublish_batch`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    body: JSON.stringify({ screening_ids: screeningIds }),
+  })
+  if (!res.ok) throw new Error("Failed to unpublish showings")
+  return res.json()
+}
+
 export async function createScreeningForPlayWeek(movieId, data) {
   const res = await fetch(`${API}/movies/${movieId}/screenings`, {
     method: "POST",
