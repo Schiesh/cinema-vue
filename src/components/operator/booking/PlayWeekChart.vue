@@ -261,6 +261,11 @@ export default {
 
   async mounted() {
     await this.loadAll()
+    document.addEventListener("keydown", this.onKeyDown)
+  },
+
+  beforeUnmount() {
+    document.removeEventListener("keydown", this.onKeyDown)
   },
 
   methods: {
@@ -385,6 +390,36 @@ export default {
       } else {
         this.editingShowing = showing
         this.formOpen = true
+      }
+    },
+
+    onKeyDown(e) {
+      // Only act on Delete/Backspace, only when blocks are selected,
+      // and never while the user is typing in a form field
+      if (e.key !== "Delete" && e.key !== "Backspace") return
+      if (this.selectedIds.size === 0) return
+      if (this.formOpen) return
+      const tag = document.activeElement?.tagName
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return
+
+      this.deleteSelected()
+    },
+
+    async deleteSelected() {
+      const count = this.selectedIds.size
+
+      try {
+        for (const id of this.selectedIds) {
+          await deleteScreening(id)
+        }
+        this.$emit("message", {
+          text: `${count} showing${count !== 1 ? "s" : ""} deleted.`,
+          type: "success",
+        })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
       }
     },
 
