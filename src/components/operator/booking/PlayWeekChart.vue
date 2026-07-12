@@ -36,10 +36,18 @@
         </button>
         <button
           class="btn-publish-selected"
-          :disabled="selectedIds.size === 0"
+          :disabled="selectedPlanned.length === 0"
           @click="onPublishSelected"
         >
-          Publish selected ({{ selectedIds.size }})
+          Publish selected ({{ selectedPlanned.length }})
+        </button>
+
+        <button
+          class="btn-unpublish-selected"
+          :disabled="selectedPublished.length === 0"
+          @click="onUnpublishSelected"
+        >
+          Unpublish selected ({{ selectedPublished.length }})
         </button>
       </div>
 
@@ -95,7 +103,7 @@
 
                 <!-- Film blocks -->
                 <div
-                  v-for="showing in showingsFor(day.dateStr, screen.id)"
+                  v-for="showing in stackedShowingsFor(day.dateStr, screen.id)"
                   :key="showing.id"
                   class="film-block"
                   :class="{
@@ -104,6 +112,7 @@
                   }"
                   :style="blockStyle(showing)"
                   @click.stop="onBlockClick(showing)"
+                  @dblclick.stop="onBlockDblClick(showing)"
                 >
                   <div
                     class="block-poster"
@@ -169,6 +178,7 @@ import {
   deleteScreening,
   publishDay,
   publishBatch,
+  unpublishBatch,
 } from "@/api.js"
 
 const PX_PER_MIN = 2
@@ -257,10 +267,25 @@ export default {
       }
       return ticks
     },
+
+    selectedShowings() {
+      return this.screenings.filter((s) => this.selectedIds.has(s.id))
+    },
+    selectedPlanned() {
+      return this.selectedShowings.filter((s) => s.status === "planned")
+    },
+    selectedPublished() {
+      return this.selectedShowings.filter((s) => s.status === "published")
+    },
   },
 
   async mounted() {
     await this.loadAll()
+    document.addEventListener("keydown", this.onKeyDown)
+  },
+
+  beforeUnmount() {
+    document.removeEventListener("keydown", this.onKeyDown)
   },
 
   methods: {
@@ -306,15 +331,22 @@ export default {
     blockStyle(showing) {
       const left = this.minutesSince4am(showing.showtime) * PX_PER_MIN
       const width = Math.max(showing.movie_duration * PX_PER_MIN, 90)
+      const stack = showing._stackLevel || 0
       return {
         left: left + "px",
         width: width + "px",
+        top: 7 - stack * 6 + "px",
+        zIndex: 2 + stack,
         background:
           showing.status === "planned"
             ? showing.movie_color + "99"
             : showing.movie_color,
         borderColor:
-          showing.status === "planned" ? showing.movie_color : "transparent",
+          stack > 0
+            ? "#ffb020"
+            : showing.status === "planned"
+            ? showing.movie_color
+            : "transparent",
       }
     },
 
@@ -365,19 +397,52 @@ export default {
     },
 
     onBlockClick(showing) {
-      // Planned blocks toggle selection; any block can be edited via second click pattern:
-      // single click selects/deselects planned, click on published opens edit
-      if (showing.status === "planned") {
-        if (this.selectedIds.has(showing.id)) {
-          this.selectedIds.delete(showing.id)
-        } else {
-          this.selectedIds.add(showing.id)
-        }
-        // Force reactivity on the Set
-        this.selectedIds = new Set(this.selectedIds)
+      if (this.selectedIds.has(showing.id)) {
+        this.selectedIds.delete(showing.id)
       } else {
-        this.editingShowing = showing
-        this.formOpen = true
+        this.selectedIds.add(showing.id)
+      }
+      this.selectedIds = new Set(this.selectedIds)
+    },
+
+    onBlockDblClick(showing) {
+      // Remove from selection if the first click added it
+      this.selectedIds.delete(showing.id)
+      this.selectedIds = new Set(this.selectedIds)
+      this.editingShowing = showing
+      this.formOpen = true
+    },
+
+    onKeyDown(e) {
+      // Only act on Delete/Backspace, only when blocks are selected,
+      // and never while the user is typing in a form field
+      if (e.key !== "Delete" && e.key !== "Backspace") return
+      if (this.selectedIds.size === 0) return
+      if (this.formOpen) return
+      const tag = document.activeElement?.tagName
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return
+
+      this.deleteSelected()
+    },
+
+    async deleteSelected() {
+      const targets = this.selectedPlanned
+      if (targets.length === 0) return
+
+      try {
+        for (const s of targets) {
+          await deleteScreening(s.id)
+        }
+        this.$emit("message", {
+          text: `${targets.length} planned showing${
+            targets.length !== 1 ? "s" : ""
+          } deleted.`,
+          type: "success",
+        })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
       }
     },
 
@@ -392,6 +457,32 @@ export default {
     closeForm() {
       this.formOpen = false
       this.editingShowing = null
+    },
+
+    async onPublishSelected() {
+      const ids = this.selectedPlanned.map((s) => s.id)
+      if (ids.length === 0) return
+      try {
+        const result = await publishBatch(ids)
+        this.$emit("message", { text: result.message, type: "success" })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
+      }
+    },
+
+    async onUnpublishSelected() {
+      const ids = this.selectedPublished.map((s) => s.id)
+      if (ids.length === 0) return
+      try {
+        const result = await unpublishBatch(ids)
+        this.$emit("message", { text: result.message, type: "success" })
+        this.selectedIds = new Set()
+        await this.loadAll()
+      } catch (e) {
+        this.$emit("message", { text: e.message, type: "error" })
+      }
     },
 
     async onFormSave(form) {
@@ -495,6 +586,32 @@ export default {
       } catch (e) {
         this.$emit("message", { text: e.message, type: "error" })
       }
+    },
+
+    stackedShowingsFor(dateStr, screenId) {
+      const showings = this.showingsFor(dateStr, screenId)
+        .slice()
+        .sort(
+          (a, b) =>
+            this.minutesSince4am(a.showtime) - this.minutesSince4am(b.showtime),
+        )
+
+      showings.forEach((showing, i) => {
+        const start = this.minutesSince4am(showing.showtime)
+        const end = start + showing.movie_duration
+        let level = 0
+
+        for (let j = 0; j < i; j++) {
+          const otherStart = this.minutesSince4am(showings[j].showtime)
+          const otherEnd = otherStart + showings[j].movie_duration
+          if (start < otherEnd && otherStart < end) {
+            level = Math.max(level, (showings[j]._stackLevel ?? 0) + 1)
+          }
+        }
+        showing._stackLevel = level
+      })
+
+      return showings
     },
 
     // --- Helpers ---
@@ -810,5 +927,23 @@ export default {
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.85);
+}
+
+.btn-unpublish-selected {
+  padding: 4px 12px;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  background: transparent;
+  border: 1px solid #ffb020;
+  color: #ffb020;
+}
+.btn-unpublish-selected:hover:not(:disabled) {
+  background: rgba(255, 176, 32, 0.15);
+}
+.btn-unpublish-selected:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 </style>

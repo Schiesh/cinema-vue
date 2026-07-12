@@ -312,13 +312,23 @@ export async function publishDay(playWeekId, day) {
   return res.json()
 }
 
-export async function publishBatch(screeningsIds) {
+export async function publishBatch(screeningIds) {
   const res = await fetch(`${API}/play_weeks/publish_batch`, {
     method: "PATCH",
     headers: authHeaders(),
     body: JSON.stringify({ screening_ids: screeningIds }),
   })
   if (!res.ok) throw new Error("Failed to publish showings")
+  return res.json()
+}
+
+export async function unpublishBatch(screeningIds) {
+  const res = await fetch(`${API}/play_weeks/unpublish_batch`, {
+    method: "PATCH",
+    headers: authHeaders(),
+    body: JSON.stringify({ screening_ids: screeningIds }),
+  })
+  if (!res.ok) throw new Error("Failed to unpublish showings")
   return res.json()
 }
 
